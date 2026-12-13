@@ -195,3 +195,152 @@ def extremos_semana(ficha):
         if dia["tmax"] > maxima:
             maxima = dia["tmax"]
     return (minima, maxima)
+
+
+def lluvia_total(ficha):
+    """Suma la lluvia acumulada en la semana
+
+    Parámetros:
+    ficha (dict): ficha de una ciudad
+    Devuelve:
+    float: milímetros totales, con un decimal
+    """
+    total = 0
+    for dia in ficha["dias"]:
+        total += dia["lluvia"]
+    return round(total, 1)
+
+
+def agrupar_por_tiempo(ficha):
+    """Agrupa las fechas de la ficha según la descripción del tiempo
+
+    Parámetros:
+    ficha (dict): ficha de una ciudad
+    Devuelve:
+    dict: descripción del tiempo y lista de fechas en que se da
+    """
+    grupos = {}
+    for dia in ficha["dias"]:
+        if dia["tiempo"] not in grupos:
+            grupos[dia["tiempo"]] = []
+        grupos[dia["tiempo"]].append(dia["fecha"])
+    return grupos
+
+
+def ranking(ciudades):
+    """Ordena las ciudades de mayor a menor temperatura media
+
+    Parámetros:
+    ciudades (list[dict]): lista de fichas
+    Devuelve:
+    list[dict]: nueva lista de fichas ordenada
+    """
+    return sorted(ciudades, key=temperatura_media, reverse=True)
+
+
+def buscar_dias(ficha, texto):
+    """Busca los días cuya descripción del tiempo contiene un texto
+
+    Parámetros:
+    ficha (dict): ficha de la ciudad donde buscar
+    texto (str): fragmento de la descripción 
+    Devuelve:
+    tuple: (hay_resultados, lista_de_dias), con un booleano y la lista de
+    diccionarios de los días encontrados
+    """
+    buscado = texto.strip().lower()
+    encontrados = []
+    for dia in ficha["dias"]:
+        if buscado in dia["tiempo"].lower():
+            encontrados.append(dia)
+    return (len(encontrados) > 0, encontrados)
+
+
+def color_temperatura(temperatura):
+    """Elige un color de matplotlib según la temperatura
+
+    Parámetros:
+    temperatura (float): temperatura en °C
+    Devuelve:
+    str: "red" (>=30), "orange" (>=20), "green" (>=10) o "deepskyblue"
+    """
+    if temperatura >= 30:
+        return "red"
+    if temperatura >= 20:
+        return "orange"
+    if temperatura >= 10:
+        return "green"
+    return "deepskyblue"
+
+
+def grafico_comparativo(ciudades):
+    """Dibuja y guarda el diagrama de barras con la temperatura media por ciudad
+
+    Parámetros:
+    ciudades (list[dict]): fichas de las ciudades
+    Devuelve:
+    None. Guarda la figura como comparativa.png
+    """
+    nombres = []
+    medias = []
+    colores = []
+    for ficha in ranking(ciudades):
+        media = temperatura_media(ficha)
+        nombres.append(ficha["nombre"])
+        medias.append(media)
+        colores.append(color_temperatura(media))
+
+    plt.figure(figsize=(10, 6))
+    plt.bar(nombres, medias, color=colores)
+    plt.title("Temperatura media de la semana por ciudad")
+    plt.ylabel("Temperatura media (°C)")
+    plt.xticks(rotation=20, ha="right")
+    plt.tight_layout()
+    plt.savefig("comparativa.png")
+    
+
+def grafico_detalle(ficha):
+    """Dibuja y guarda el detalle semanal de una ciudad.
+
+    Muestra las temperaturas máxima (roja) y mínima (azul) como líneas y la
+    lluvia diaria como barras sobre un segundo eje vertical.
+
+    Parámetros:
+    ficha (dict): ficha de la ciudad
+    Devuelve:
+    None. Guarda la figura como detalle_<nombre de la ciudad>.png
+    """
+    fechas = []
+    tmax = []
+    tmin = []
+    lluvia = []
+    for dia in ficha["dias"]:
+        fechas.append(dia["fecha"][:5])
+        tmax.append(dia["tmax"])
+        tmin.append(dia["tmin"])
+        lluvia.append(dia["lluvia"])
+
+    latitud, longitud = ficha["coordenadas"]
+    lugar = ficha["pais"]
+    if ficha["region"] != "":
+        lugar = ficha["region"] + ", " + ficha["pais"]
+
+    fig, eje = plt.subplots(figsize=(10, 6))
+    eje_lluvia = eje.twinx()
+    eje_lluvia.bar(fechas, lluvia, color="tab:blue", alpha=0.3, label="Lluvia (mm)")
+    eje_lluvia.set_ylabel("Lluvia (mm)")
+    eje.plot(fechas, tmax, color="red", marker="o", label="Máxima (°C)")
+    eje.plot(fechas, tmin, color="blue", marker="o", label="Mínima (°C)")
+    eje.set_ylabel("Temperatura (°C)")
+    
+    eje.set_zorder(eje_lluvia.get_zorder() + 1)
+    eje.patch.set_visible(False)
+
+    manejadores1, etiquetas1 = eje.get_legend_handles_labels()
+    manejadores2, etiquetas2 = eje_lluvia.get_legend_handles_labels()
+    eje.legend(manejadores1 + manejadores2, etiquetas1 + etiquetas2, loc="upper right")
+
+    eje.set_title(f"{ficha['nombre']} ({lugar}) · {latitud}, {longitud}")
+    fig.tight_layout()
+    nombre_archivo = ficha["nombre"].lower().replace(" ", "_")
+    fig.savefig("detalle_" + nombre_archivo + ".png")

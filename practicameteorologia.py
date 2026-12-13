@@ -118,3 +118,80 @@ def descargar_prevision(latitud, longitud):
         return datos
     except requests.exceptions.RequestException:
         return None
+    
+    
+    
+def formatear_fecha(fecha_iso):
+    """Convierte una fecha ISO en formato día/mes/año
+
+    Parámetros:
+    fecha_iso (str): fecha como "2026-10-15"
+    Devuelve:
+    str: la fecha como "15/10/2026"
+    """
+    partes = fecha_iso.split("-")
+    return partes[2] + "/" + partes[1] + "/" + partes[0]
+
+
+def construir_ficha(ciudad, prevision):
+    """Crea la ficha propia de una ciudad a partir de las respuestas de la API
+
+    Parámetros:
+    ciudad (dict): resultado de buscar_ciudad()
+    prevision (dict): resultado de descargar_prevision()
+    Devuelve:
+    dict: ficha con "nombre", "pais", "region", "coordenadas" (tupla) y
+    "dias" (lista de diccionarios, uno por día)
+    """
+    diario = prevision["daily"]
+    dias = []
+    for i in range(len(diario["time"])):
+        codigo = diario["weather_code"][i]
+        dia = {
+            "fecha": formatear_fecha(diario["time"][i]),
+            "tmax": diario["temperature_2m_max"][i],
+            "tmin": diario["temperature_2m_min"][i],
+            "lluvia": diario["precipitation_sum"][i],
+            "tiempo": DESCRIPCION_TIEMPO.get(codigo, "Sin descripción"),
+        }
+        dias.append(dia)
+    ficha = {
+        "nombre": ciudad.get("name", "Desconocida"),
+        "pais": ciudad.get("country", "Desconocido"),
+        "region": ciudad.get("admin1", ""),
+        "coordenadas": (round(ciudad["latitude"], 2), round(ciudad["longitude"], 2)),
+        "dias": dias,
+    }
+    return ficha
+
+
+def temperatura_media(ficha):
+    """Calcula la temperatura media de la semana
+
+    Parámetros:
+    ficha (dict): ficha de una ciudad
+    Devuelve:
+    float: media de las medias diarias, con un decimal
+    """
+    suma = 0
+    for dia in ficha["dias"]:
+        suma += (dia["tmax"] + dia["tmin"]) / 2
+    return round(suma / len(ficha["dias"]), 1)
+
+
+def extremos_semana(ficha):
+    """Obtiene las temperaturas extremas de la semana
+
+    Parámetros:
+    ficha (dict): ficha de una ciudad
+    Devuelve:
+    tuple: la mínima más baja y la máxima más alta
+    """
+    minima = ficha["dias"][0]["tmin"]
+    maxima = ficha["dias"][0]["tmax"]
+    for dia in ficha["dias"]:
+        if dia["tmin"] < minima:
+            minima = dia["tmin"]
+        if dia["tmax"] > maxima:
+            maxima = dia["tmax"]
+    return (minima, maxima)

@@ -89,7 +89,7 @@ def buscar_ciudad(nombre):
         return None
     except requests.exceptions.RequestException:
         return None
-    
+
 
 def descargar_prevision(latitud, longitud):
     """Descarga la previsión diaria de una localización
@@ -118,9 +118,8 @@ def descargar_prevision(latitud, longitud):
         return datos
     except requests.exceptions.RequestException:
         return None
-    
-    
-    
+
+
 def formatear_fecha(fecha_iso):
     """Convierte una fecha ISO en formato día/mes/año
 
@@ -243,7 +242,7 @@ def buscar_dias(ficha, texto):
 
     Parámetros:
     ficha (dict): ficha de la ciudad donde buscar
-    texto (str): fragmento de la descripción 
+    texto (str): fragmento de la descripción
     Devuelve:
     tuple: (hay_resultados, lista_de_dias), con un booleano y la lista de
     diccionarios de los días encontrados
@@ -297,7 +296,7 @@ def grafico_comparativo(ciudades):
     plt.xticks(rotation=20, ha="right")
     plt.tight_layout()
     plt.savefig("comparativa.png")
-    
+
 
 def grafico_detalle(ficha):
     """Dibuja y guarda el detalle semanal de una ciudad.
@@ -332,7 +331,7 @@ def grafico_detalle(ficha):
     eje.plot(fechas, tmax, color="red", marker="o", label="Máxima (°C)")
     eje.plot(fechas, tmin, color="blue", marker="o", label="Mínima (°C)")
     eje.set_ylabel("Temperatura (°C)")
-    
+
     eje.set_zorder(eje_lluvia.get_zorder() + 1)
     eje.patch.set_visible(False)
 
@@ -344,9 +343,8 @@ def grafico_detalle(ficha):
     fig.tight_layout()
     nombre_archivo = ficha["nombre"].lower().replace(" ", "_")
     fig.savefig("detalle_" + nombre_archivo + ".png")
-    
-    
-    
+
+
 def mostrar_ranking(ciudades_ordenadas):
     """Imprime el ranking de ciudades, una línea por ciudad
 
@@ -365,7 +363,21 @@ def mostrar_ranking(ciudades_ordenadas):
             f"| lluvia {lluvia_total(ficha)} mm"
         )
         posicion += 1
-        
+
+
+def dia_mas_lluvioso(ficha):
+    """Obtiene el día con más lluvia de la semana
+
+    Parámetros:
+    ficha (dict): ficha de una ciudad
+    Devuelve:
+    tuple: (fecha, milímetros) del día más lluvioso
+    """
+    mejor = ficha["dias"][0]
+    for dia in ficha["dias"]:
+        if dia["lluvia"] > mejor["lluvia"]:
+            mejor = dia
+    return (mejor["fecha"], mejor["lluvia"])
 
 
 def mostrar_resumen(ciudades_ordenadas, no_encontradas):
@@ -397,16 +409,17 @@ def mostrar_resumen(ciudades_ordenadas, no_encontradas):
     grupos = agrupar_por_tiempo(mas_calida)
     for tiempo in grupos:
         print(f"{tiempo}: {', '.join(grupos[tiempo])}")
-        
-        
-        
+
+
 def main():
     """Ejecuta el programa completo: entrada, descarga, informe y gráficos"""
-    
-    texto = input("¿Quieres añadir más ciudades? Escribe sus nombres separados por comas (o Enter): ")
+
+    texto = input(
+        "¿Quieres añadir más ciudades? "
+        "Escribe sus nombres separados por comas (o Enter): "
+    )
     nombres = combinar_ciudades(CIUDADES_INICIALES, normalizar_ciudades(texto))
 
-    
     ciudades = []
     no_encontradas = []
     for nombre in nombres:
@@ -420,12 +433,10 @@ def main():
             no_encontradas.append(nombre)
             print(f"AVISO: no se ha podido obtener la previsión de '{nombre}'")
 
-    
     if len(ciudades) == 0:
         print("ERROR: no se ha podido obtener ninguna ciudad.")
         return
 
-    
     ordenadas = ranking(ciudades)
     mostrar_ranking(ordenadas)
 
@@ -442,12 +453,10 @@ def main():
 
     mostrar_resumen(ordenadas, no_encontradas)
 
-   
     grafico_comparativo(ciudades)
     grafico_detalle(ordenadas[0])
     plt.show()
-    
-    
-    
+
+
 if __name__ == "__main__":
     main()

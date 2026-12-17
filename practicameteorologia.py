@@ -344,3 +344,110 @@ def grafico_detalle(ficha):
     fig.tight_layout()
     nombre_archivo = ficha["nombre"].lower().replace(" ", "_")
     fig.savefig("detalle_" + nombre_archivo + ".png")
+    
+    
+    
+def mostrar_ranking(ciudades_ordenadas):
+    """Imprime el ranking de ciudades, una línea por ciudad
+
+    Parámetros:
+    ciudades_ordenadas (list[dict]): fichas ya ordenadas por ranking()
+    Devuelve:
+    None
+    """
+    print("Ranking por temperatura media de la semana")
+    posicion = 1
+    for ficha in ciudades_ordenadas:
+        minima, maxima = extremos_semana(ficha)
+        print(
+            f"{posicion}. {ficha['nombre'].ljust(24)}"
+            f"media {temperatura_media(ficha)} °C | mín {minima} | máx {maxima} "
+            f"| lluvia {lluvia_total(ficha)} mm"
+        )
+        posicion += 1
+        
+
+
+def mostrar_resumen(ciudades_ordenadas, no_encontradas):
+    """Imprime el resumen final del informe.
+
+    Parámetros:
+    ciudades_ordenadas (list[dict]): fichas ordenadas por ranking()
+    no_encontradas (list[str]): nombres que no se pudieron obtener
+    Devuelve:
+    None
+    """
+    mas_calida = ciudades_ordenadas[0]
+    mas_fria = ciudades_ordenadas[-1]
+    mas_lluviosa = ciudades_ordenadas[0]
+    for ficha in ciudades_ordenadas:
+        if lluvia_total(ficha) > lluvia_total(mas_lluviosa):
+            mas_lluviosa = ficha
+    fecha_lluvia, mm_lluvia = dia_mas_lluvioso(mas_lluviosa)
+
+    print(f"Obtenidas: {len(ciudades_ordenadas)} | No encontradas: {no_encontradas}")
+    print(
+        f"Más cálida: {mas_calida['nombre']} ({temperatura_media(mas_calida)} °C) | "
+        f"Más fría: {mas_fria['nombre']} ({temperatura_media(mas_fria)} °C)"
+    )
+    print(
+        f"Más lluviosa: {mas_lluviosa['nombre']} ({lluvia_total(mas_lluviosa)} mm) | "
+        f"Día más lluvioso: {fecha_lluvia} ({mm_lluvia} mm)"
+    )
+    grupos = agrupar_por_tiempo(mas_calida)
+    for tiempo in grupos:
+        print(f"{tiempo}: {', '.join(grupos[tiempo])}")
+        
+        
+        
+def main():
+    """Ejecuta el programa completo: entrada, descarga, informe y gráficos"""
+    
+    texto = input("¿Quieres añadir más ciudades? Escribe sus nombres separados por comas (o Enter): ")
+    nombres = combinar_ciudades(CIUDADES_INICIALES, normalizar_ciudades(texto))
+
+    
+    ciudades = []
+    no_encontradas = []
+    for nombre in nombres:
+        ciudad = buscar_ciudad(nombre)
+        prevision = None
+        if ciudad is not None:
+            prevision = descargar_prevision(ciudad["latitude"], ciudad["longitude"])
+        if ciudad is not None and prevision is not None:
+            ciudades.append(construir_ficha(ciudad, prevision))
+        else:
+            no_encontradas.append(nombre)
+            print(f"AVISO: no se ha podido obtener la previsión de '{nombre}'")
+
+    
+    if len(ciudades) == 0:
+        print("ERROR: no se ha podido obtener ninguna ciudad.")
+        return
+
+    
+    ordenadas = ranking(ciudades)
+    mostrar_ranking(ordenadas)
+
+    busqueda = input("Fragmento del tiempo a buscar en la ciudad más cálida (p. ej. nubo): ")
+    hay_resultados, dias_encontrados = buscar_dias(ordenadas[0], busqueda)
+    if hay_resultados:
+        fechas = []
+        for dia in dias_encontrados:
+            fechas.append(dia["fecha"])
+        print(f"Búsqueda «{busqueda}» en {ordenadas[0]['nombre']}: "
+              f"{len(dias_encontrados)} día(s) → {', '.join(fechas)}")
+    else:
+        print(f"AVISO: no hay días con «{busqueda}» en {ordenadas[0]['nombre']}")
+
+    mostrar_resumen(ordenadas, no_encontradas)
+
+   
+    grafico_comparativo(ciudades)
+    grafico_detalle(ordenadas[0])
+    plt.show()
+    
+    
+    
+if __name__ == "__main__":
+    main()
